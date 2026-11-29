@@ -1,5 +1,12 @@
 package io.github.mangi.eta.ui.components.custom
 
+import androidx.compose.runtime.remember
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import android.os.Build
 import android.view.WindowManager
 import android.util.Log
@@ -97,6 +104,16 @@ internal fun CustomMessageMenuDialog(
             }
             onDispose { }
         }
+        // 原生窗口动画已被禁用（保玻璃模糊背景），入场动画由内容自行承担：
+        // 缩放 + 淡入的短弹簧，模拟 Miuix 弹层从触发点展开的节奏。
+        val appearState = remember { MutableTransitionState(false) }.apply { targetState = true }
+        AnimatedVisibility(
+            visibleState = appearState,
+            enter = fadeIn(animationSpec = tween(durationMillis = 120)) + scaleIn(
+                animationSpec = spring(dampingRatio = 0.75f, stiffness = 480f),
+                initialScale = 0.92f,
+            ),
+        ) {
         Column(
             modifier = Modifier.width(width)
                 .heightIn(max = (configuration.screenHeightDp * 0.75f).dp)
@@ -125,6 +142,7 @@ internal fun CustomMessageMenuDialog(
                     Text(action.title, style = textStyle, color = tint)
                 }
             }
+        }
         }
     }
 }
