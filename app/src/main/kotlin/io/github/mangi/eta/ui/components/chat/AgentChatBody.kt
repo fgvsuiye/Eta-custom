@@ -1,5 +1,14 @@
 package io.github.mangi.eta.ui.components.chat
 
+import io.github.mangi.eta.ui.components.ChatSearchHitMarker
+import io.github.mangi.eta.ui.components.ChatSearchToolbar
+import io.github.mangi.eta.ui.components.rememberChatSearch
+import io.github.mangi.eta.ui.components.rememberChatSearchHistoryPaging
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import io.github.mangi.eta.ui.components.custom.CustomContinueDialogs
+import io.github.mangi.eta.ui.components.custom.LocalCustomComposer
+import io.github.mangi.eta.ui.components.custom.LocalCustomContinue
+import io.github.mangi.eta.ui.components.custom.rememberCustomContinue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -245,78 +254,86 @@ internal fun AgentChatBody(
         }
     }
 
-    SpeechPlaybackHost {
-        SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
-        AgentChatScaffold(
-            visibleMessages = visibleMessages,
-            hasMessages = visibleMessages.isNotEmpty() || hasEarlierMessages,
-            scrollState = scrollState,
-            input = input,
-            modelPickerState = modelPickerState,
-            isCompacting = isCompacting,
-            isBranching = isBranching,
-            isDrawerOpen = isDrawerOpen,
-            contextUsage = contextUsage,
-            isStreaming = isStreaming,
-            reasoningEffort = reasoningEffort,
-            availableReasoningEfforts = availableReasoningEfforts,
-            pendingImages = pendingImages,
-            pendingFileReferences = pendingFileReferences,
-            queuedMessages = queuedMessages,
-            inputSyncVersion = inputSyncVersion,
-            focusInputOnSync = focusInputOnSync,
-            messageEdit = messageEdit,
-            showEmptySuggestions = !isKeyboardVisible,
-            keepBottomAnchored = keepBottomAnchored,
-            onBottomAnchorChanged = { keepBottomAnchored = it },
-            onSubmit = { text ->
-                sentFromKeyboard = true
-                // 发送即重新锚定底部：用户从历史上方直接发送时，同帧内 isStreaming 与
-                // 新消息一起到位，立即回到底部并恢复后续的流式平滑跟底。
-                keepBottomAnchored = true
-                onSubmit(text)
-            },
-            onInterruptAndSubmit = { text ->
-                sentFromKeyboard = true
-                keepBottomAnchored = true
-                onInterruptAndSubmit(text)
-            },
-            onSteerQueuedMessage = { id ->
-                keepBottomAnchored = true
-                onSteerQueuedMessage(id)
-            },
-            onRecallQueuedMessage = onRecallQueuedMessage,
-            onRemoveQueuedMessage = onRemoveQueuedMessage,
-            onReasoningEffortChange = onReasoningEffortChange,
-            onCompactContext = onCompactContext,
-            canCompactContext = canCompactContext,
-            onModelSelected = onModelSelected,
-            onStop = onStop,
-            onAttachImage = onAttachImage,
-            onRemoveImage = onRemoveImage,
-            onAttachFiles = onAttachFiles,
-            onAttachFolder = onAttachFolder,
-            onAttachFilePath = onAttachFilePath,
-            onRemoveFileReference = onRemoveFileReference,
-            onEditMessage = onEditMessage,
-            onCancelMessageEdit = onCancelMessageEdit,
-            onDeleteMessage = onDeleteMessage,
-            onRegenerateMessage = onRegenerateMessage,
-            onBranchMessage = onBranchMessage,
-            onSelectReplyCandidate = onSelectReplyCandidate,
-            onSuggestionClick = onSuggestionClick,
-            onRunTraceClick = onRunTraceClick,
-            onOpenBrowser = onOpenBrowser,
-            currentBrowserMessageId = currentBrowserMessageId,
-            hasEarlierMessages = hasEarlierMessages,
-            messageStartIndex = messageStartIndex,
-            historyLoadState = historyLoadState,
-            onLoadEarlierMessages = onLoadEarlierMessages,
-            onHistoryViewportChanged = onHistoryViewportChanged,
-            topInset = topInset,
-            modifier = modifier,
-        )
+    val customComposer = rememberTextFieldState(initialText = input)
+    val customContinue = rememberCustomContinue(customComposer)
+    CompositionLocalProvider(
+        LocalCustomComposer provides customComposer,
+        LocalCustomContinue provides customContinue,
+    ) {
+        CustomContinueDialogs(customContinue)
+        SpeechPlaybackHost {
+            SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
+            AgentChatScaffold(
+                visibleMessages = visibleMessages,
+                hasMessages = visibleMessages.isNotEmpty() || hasEarlierMessages,
+                scrollState = scrollState,
+                input = input,
+                modelPickerState = modelPickerState,
+                isCompacting = isCompacting,
+                isBranching = isBranching,
+                isDrawerOpen = isDrawerOpen,
+                contextUsage = contextUsage,
+                isStreaming = isStreaming,
+                reasoningEffort = reasoningEffort,
+                availableReasoningEfforts = availableReasoningEfforts,
+                pendingImages = pendingImages,
+                pendingFileReferences = pendingFileReferences,
+                queuedMessages = queuedMessages,
+                inputSyncVersion = inputSyncVersion,
+                focusInputOnSync = focusInputOnSync,
+                messageEdit = messageEdit,
+                showEmptySuggestions = !isKeyboardVisible,
+                keepBottomAnchored = keepBottomAnchored,
+                onBottomAnchorChanged = { keepBottomAnchored = it },
+                onSubmit = { text ->
+                    sentFromKeyboard = true
+                    // 发送即重新锚定底部：用户从历史上方直接发送时，同帧内 isStreaming 与
+                    // 新消息一起到位，立即回到底部并恢复后续的流式平滑跟底。
+                    keepBottomAnchored = true
+                    onSubmit(text)
+                },
+                onInterruptAndSubmit = { text ->
+                    sentFromKeyboard = true
+                    keepBottomAnchored = true
+                    onInterruptAndSubmit(text)
+                },
+                onSteerQueuedMessage = { id ->
+                    keepBottomAnchored = true
+                    onSteerQueuedMessage(id)
+                },
+                onRecallQueuedMessage = onRecallQueuedMessage,
+                onRemoveQueuedMessage = onRemoveQueuedMessage,
+                onReasoningEffortChange = onReasoningEffortChange,
+                onCompactContext = onCompactContext,
+                canCompactContext = canCompactContext,
+                onModelSelected = onModelSelected,
+                onStop = onStop,
+                onAttachImage = onAttachImage,
+                onRemoveImage = onRemoveImage,
+                onAttachFiles = onAttachFiles,
+                onAttachFolder = onAttachFolder,
+                onAttachFilePath = onAttachFilePath,
+                onRemoveFileReference = onRemoveFileReference,
+                onEditMessage = onEditMessage,
+                onCancelMessageEdit = onCancelMessageEdit,
+                onDeleteMessage = onDeleteMessage,
+                onRegenerateMessage = onRegenerateMessage,
+                onBranchMessage = onBranchMessage,
+                onSelectReplyCandidate = onSelectReplyCandidate,
+                onSuggestionClick = onSuggestionClick,
+                onRunTraceClick = onRunTraceClick,
+                onOpenBrowser = onOpenBrowser,
+                currentBrowserMessageId = currentBrowserMessageId,
+                hasEarlierMessages = hasEarlierMessages,
+                messageStartIndex = messageStartIndex,
+                historyLoadState = historyLoadState,
+                onLoadEarlierMessages = onLoadEarlierMessages,
+                onHistoryViewportChanged = onHistoryViewportChanged,
+                topInset = topInset,
+                modifier = modifier,
+            )
     }
+        }
 }
 
 @Composable
@@ -503,8 +520,44 @@ internal fun AgentConversationMessages(
 ) {
     // 上一版条目只作复用比对，不参与组合观察。
     val timelineCache = remember { TimelineEntriesCache() }
-    val timelineEntries = remember(visibleMessages) {
-        visibleMessages.toTimelineEntries(previous = timelineCache.entries)
+    val search = rememberChatSearch(visibleMessages)
+    val timelineEntries = remember(visibleMessages, search.open) {
+        visibleMessages.toTimelineEntries(
+            previous = timelineCache.entries,
+            preservePreviousWorkBoundaries = search.open,
+        )
+    }
+    val searchHit = search.hit
+    val searchEntryIndex = remember(timelineEntries, searchHit?.messageId) {
+        chatSearchTimelineIndex(timelineEntries, searchHit?.messageId)
+    }
+    val searchEntryKey = timelineEntries.getOrNull(searchEntryIndex)?.key
+
+    val searchHistory = rememberChatSearchHistoryPaging(
+        open = search.open,
+        query = search.query,
+        canLoad = !isStreaming && editTargetMessageId == null,
+        hasEarlier = hasEarlierMessages,
+        before = messageStartIndex,
+        loadState = historyLoadState,
+        onLoadEarlier = {
+            onHistoryViewportChanged(false)
+            onBottomAnchorChanged(false)
+            onLoadEarlierMessages()
+        },
+    )
+    // Only explicit navigation may move the viewport. Newly discovered hits/history prepends
+    // update ordinal counts but never jump to an earlier match or reset the reading offset.
+    // LazyColumn's stable timeline keys retain the actual reading anchor during page insertion.
+    var handledSearchNavigation by remember { mutableIntStateOf(0) }
+    LaunchedEffect(search.open, search.query, search.navigationVersion) {
+        if (search.navigationVersion != handledSearchNavigation) {
+            handledSearchNavigation = search.navigationVersion
+            if (search.open && searchHit != null && searchEntryIndex >= 0) {
+                onBottomAnchorChanged(false)
+                scrollState.scrollToItem(searchEntryIndex + if (hasEarlierMessages) 1 else 0)
+            }
+        }
     }
     SideEffect { timelineCache.entries = timelineEntries }
     val activeWorkProcessKey = if (isStreaming) {
@@ -578,13 +631,14 @@ internal fun AgentConversationMessages(
         isAtBottom,
         keepBottomAnchored,
         suppressAutoReanchor,
+        search.open,
     ) {
         if (!isListMeasured) return@LaunchedEffect
         val next = resolveKeepBottomAnchored(
             current = keepBottomAnchored,
             isUserDragging = isUserDragging,
             isAtBottom = isAtBottom,
-            suppressAutoReanchor = suppressAutoReanchor,
+            suppressAutoReanchor = suppressAutoReanchor || search.open,
         )
         if (next != keepBottomAnchored) {
             onBottomAnchorChanged(next)
@@ -628,8 +682,9 @@ internal fun AgentConversationMessages(
         messageCount = visibleMessages.size,
         hasEarlier = hasEarlierMessages,
         loadState = historyLoadState,
-        enabled = !isStreaming && editTargetMessageId == null,
-        canReleasePages = !isTailRendering && !isBottomSettling,
+        // Search owns page demand while open; viewport paging must not race or retry a failure.
+        enabled = !search.open && !isStreaming && editTargetMessageId == null,
+        canReleasePages = !search.open && !isTailRendering && !isBottomSettling,
         keepBottomAnchored = keepBottomAnchored,
         onBottomAnchorChanged = onBottomAnchorChanged,
         onLoadEarlier = onLoadEarlierMessages,
@@ -637,7 +692,7 @@ internal fun AgentConversationMessages(
     )
 
     val shouldFollowBottom by rememberUpdatedState(
-        resolveBottomFollowEnabled(
+        !search.open && resolveBottomFollowEnabled(
             isStreaming = isStreaming,
             keepBottomAnchored = keepBottomAnchored,
             isUserDragging = isUserDragging,
@@ -649,7 +704,8 @@ internal fun AgentConversationMessages(
         Channel<BottomFollowDecision>(Channel.CONFLATED)
     }
 
-    LaunchedEffect(isStreaming, keepBottomAnchored) {
+    LaunchedEffect(isStreaming, keepBottomAnchored, search.open) {
+        if (search.open) return@LaunchedEffect
         if (isStreaming && keepBottomAnchored) {
             suppressAutoReanchor = false
         }
@@ -773,27 +829,63 @@ internal fun AgentConversationMessages(
     val messagesBackdrop = if (assistantOverlay) null else rememberGlassBackdrop()
     CompositionLocalProvider(LocalOnChatItemExpand provides onExpandItem) {
         Box(modifier = modifier.clipToBounds()) {
-            LazyColumn(
-                state = scrollState,
-                verticalArrangement = Arrangement.Top,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .captureGlassBackdrop(messagesBackdrop)
-                    .scrollEndHaptic()
-                    .nestedScroll(historyPaging.scrollConnection)
-                    .overScrollVertical(),
-                contentPadding = PaddingValues(
-                    top = topInset + if (assistantOverlay) 8.dp else 10.dp,
-                    bottom = bottomInset + 14.dp,
-                ),
-                overscrollEffect = null,
-            ) {
+            Column(Modifier.fillMaxSize()) {
+                if (!assistantOverlay) {
+                    Box(Modifier.padding(top = topInset)) {
+                        ChatSearchToolbar(
+                            open = search.open,
+                            query = search.query,
+                            hitIndex = search.index,
+                            hitCount = search.hits.size,
+                            searching = search.searching || (search.query.isNotBlank() &&
+                                search.snapshot?.sourceMessages !== visibleMessages),
+                            historyIncomplete = hasEarlierMessages,
+                            historyLoading = historyLoadState == ConversationHistoryLoadState.Loading || searchHistory.awaiting,
+                            historyPaused = isStreaming || editTargetMessageId != null,
+                            historyFailed = historyLoadState == ConversationHistoryLoadState.Failed,
+                            historyStalled = searchHistory.stalled,
+                            loadedMessageCount = visibleMessages.size,
+                            onRetryHistory = searchHistory::retry,
+                            preview = search.preview,
+                            onOpen = {
+                                onExpandItem()
+                                search.openSearch()
+                            },
+                            onQueryChange = search::changeQuery,
+                            onPrevious = { search.move(-1) },
+                            onNext = { search.move(1) },
+                            onLocate = search::locate,
+                            onClose = {
+                                // 关闭搜索保留阅读位置；只有显式回底控件或新发送才恢复跟底。
+                                onExpandItem()
+                                search.close()
+                            },
+                        )
+                    }
+                }
+                LazyColumn(
+                    state = scrollState,
+                    verticalArrangement = Arrangement.Top,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .captureGlassBackdrop(messagesBackdrop)
+                        .scrollEndHaptic()
+                        .nestedScroll(historyPaging.scrollConnection)
+                        .overScrollVertical(),
+                    contentPadding = PaddingValues(
+                        top = if (assistantOverlay) topInset + 8.dp else 10.dp,
+                        bottom = bottomInset + 14.dp,
+                    ),
+                    overscrollEffect = null,
+                ) {
                 if (hasEarlierMessages) {
                     item(key = ChatHistoryBoundaryKey) {
                         AgentHistoryLoadStatus(
                             state = historyLoadState,
-                            enabled = !isStreaming && editTargetMessageId == null,
-                            onRetry = historyPaging.retry,
+                            enabled = !isStreaming && editTargetMessageId == null &&
+                                (!search.open || (search.query.isNotBlank() && !searchHistory.awaiting)),
+                            onRetry = if (search.open) searchHistory::retry else historyPaging.retry,
                         )
                     }
                 }
@@ -809,50 +901,51 @@ internal fun AgentConversationMessages(
                         // 状态中裁掉的旧消息继续绘制，并与同位置的新流式消息短暂重叠。
                         fadeOutSpec = null,
                     )
-                    when (entry) {
-                        is AgentTimelineEntry.Message -> {
-                            val message = entry.message
-                            ChatMessageItem(
-                                message = message,
-                                assistantOverlay = assistantOverlay,
-                                retainedStreamingState = (message as? AgentMessageUi)
-                                    ?.let { streamingMarkdownStates[it.id] },
-                                onSuggestionClick = onSuggestionClick,
-                                onRunTraceClick = onRunTraceClick,
-                                onOpenBrowser = onOpenBrowser,
-                                showBrowserShortcut = message is ToolActivityMessageUi &&
-                                    message.toolName == "browser_use" &&
-                                    message.id == currentBrowserMessageId,
-                                showCopyAction = message !is AgentMessageUi ||
-                                    message.characterEditable || message.id in finalResultMessageIds,
-                                showMessageActions = !assistantOverlay && (
-                                    message.id in finalResultMessageIds ||
-                                        (message is AgentMessageUi && message.characterEditable)
-                                    ),
-                                messageActionsEnabled = messageActionsEnabled,
-                                showBranchAction = !assistantOverlay && message.id in branchMessageIds,
-                                onBranchMessage = onBranchMessage,
-                                isEditing = message.id == editTargetMessageId,
-                                onEditMessage = onEditMessage,
-                                onDeleteMessage = onDeleteMessage,
-                                onRegenerateMessage = onRegenerateMessage,
-                                onSelectReplyCandidate = onSelectReplyCandidate,
-                                onEditGeneratedImage = if (!assistantOverlay) onEditGeneratedImage else null,
-                                modifier = itemModifier,
-                            )
-                        }
+                    Column(modifier = itemModifier) {
+                        if (search.open && entry.key == searchEntryKey) ChatSearchHitMarker()
+                        when (entry) {
+                            is AgentTimelineEntry.Message -> {
+                                val message = entry.message
+                                ChatMessageItem(
+                                    message = message,
+                                    assistantOverlay = assistantOverlay,
+                                    retainedStreamingState = (message as? AgentMessageUi)
+                                        ?.let { streamingMarkdownStates[it.id] },
+                                    onSuggestionClick = onSuggestionClick,
+                                    onRunTraceClick = onRunTraceClick,
+                                    onOpenBrowser = onOpenBrowser,
+                                    showBrowserShortcut = message is ToolActivityMessageUi &&
+                                        message.toolName == "browser_use" &&
+                                        message.id == currentBrowserMessageId,
+                                    showCopyAction = message !is AgentMessageUi ||
+                                        message.characterEditable || message.id in finalResultMessageIds,
+                                    showMessageActions = !assistantOverlay && (
+                                        message.id in finalResultMessageIds ||
+                                            (message is AgentMessageUi && message.characterEditable)
+                                        ),
+                                    messageActionsEnabled = messageActionsEnabled,
+                                    showBranchAction = !assistantOverlay && message.id in branchMessageIds,
+                                    onBranchMessage = onBranchMessage,
+                                    isEditing = message.id == editTargetMessageId,
+                                    onEditMessage = onEditMessage,
+                                    onDeleteMessage = onDeleteMessage,
+                                    onRegenerateMessage = onRegenerateMessage,
+                                    onSelectReplyCandidate = onSelectReplyCandidate,
+                                    onEditGeneratedImage = if (!assistantOverlay) onEditGeneratedImage else null,
+                                )
+                            }
 
-                        is AgentTimelineEntry.WorkProcess -> {
-                            AgentWorkProcess(
-                                id = entry.key,
-                                active = entry.key == activeWorkProcessKey,
-                                messages = entry.messages,
-                                assistantOverlay = assistantOverlay,
-                                onOpenBrowser = onOpenBrowser,
-                                currentBrowserMessageId = currentBrowserMessageId,
-                                retainedStreamingStates = streamingMarkdownStates,
-                                modifier = itemModifier,
-                            )
+                            is AgentTimelineEntry.WorkProcess -> {
+                                AgentWorkProcess(
+                                    id = entry.key,
+                                    active = entry.key == activeWorkProcessKey,
+                                    messages = entry.messages,
+                                    assistantOverlay = assistantOverlay,
+                                    onOpenBrowser = onOpenBrowser,
+                                    currentBrowserMessageId = currentBrowserMessageId,
+                                    retainedStreamingStates = streamingMarkdownStates,
+                                )
+                            }
                         }
                     }
                 }
@@ -864,9 +957,10 @@ internal fun AgentConversationMessages(
                     )
                 }
             }
+            }
 
             AnimatedVisibility(
-                visible = !keepBottomAnchored && !isAtBottom,
+                visible = !search.open && !keepBottomAnchored && !isAtBottom,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = bottomInset + 8.dp),
@@ -963,6 +1057,7 @@ internal sealed interface AgentTimelineEntry {
  */
 internal fun List<AgentChatMessageUi>.toTimelineEntries(
     previous: List<AgentTimelineEntry> = emptyList(),
+    preservePreviousWorkBoundaries: Boolean = false,
 ): List<AgentTimelineEntry> = buildList {
     val previousWorkByMessageId = previous.asSequence()
         .filterIsInstance<AgentTimelineEntry.WorkProcess>()
@@ -987,6 +1082,13 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
 
     this@toTimelineEntries.forEach { message ->
         if (message.isWorkProcessMessage()) {
+            // 搜索自动翻页不得把更多步骤插进顶部可见、可能已展开的过程条目内部：
+            // 仅稳定 key 无法保留其内部阅读偏移。保持既有分组完整，另起一个过程分组前置；
+            // 非搜索状态的常规分组逻辑不变。
+            if (preservePreviousWorkBoundaries && workMessages.isNotEmpty() &&
+                previousWorkByMessageId[message.id]?.messages?.firstOrNull()?.id == message.id) {
+                flushWorkProcess()
+            }
             workMessages += message
         } else {
             flushWorkProcess()
@@ -995,6 +1097,14 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
     }
     flushWorkProcess()
 }
+
+internal fun chatSearchTimelineIndex(entries: List<AgentTimelineEntry>, messageId: String?): Int =
+    if (messageId == null) -1 else entries.indexOfFirst { entry ->
+        when (entry) {
+            is AgentTimelineEntry.Message -> entry.message.id == messageId
+            is AgentTimelineEntry.WorkProcess -> entry.messages.any { it.id == messageId }
+        }
+    }
 
 private fun AgentTimelineEntry.contentType(): Any = when (this) {
     is AgentTimelineEntry.WorkProcess -> AgentTimelineEntry.WorkProcess::class
