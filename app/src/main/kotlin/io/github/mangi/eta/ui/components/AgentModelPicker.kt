@@ -288,6 +288,9 @@ internal fun AgentTopBarChatHeader(
                             .background(GlassTopAppBarDefaults.buttonFill()),
                     )
                     .padding(start = 13.dp, end = if (enabled) 10.dp else 14.dp, top = 8.dp, bottom = 8.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LocalProfileTopBarCapsule(model = selected)
+                    Spacer(modifier = Modifier.width(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -333,6 +336,7 @@ internal fun AgentTopBarChatHeader(
                             tint = chevronColor,
                         )
                     }
+                }
                 }
             }
         }

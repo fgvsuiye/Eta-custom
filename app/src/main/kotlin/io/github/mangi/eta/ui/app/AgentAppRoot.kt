@@ -335,6 +335,9 @@ fun AgentAppRoot(
             item.id in CorePermissionAttentionIds &&
                 (item.status == PermissionStatusUi.Missing || item.status == PermissionStatusUi.Warning)
         }
+        androidx.compose.runtime.CompositionLocalProvider(
+            io.github.mangi.eta.ui.components.LocalToolAccess provides appViewModel.toolAccess,
+        ) {
         AgentAppShell(
             currentRoute = route,
             isCurrentRoute = backStack.lastOrNull() == route,
@@ -393,6 +396,7 @@ fun AgentAppRoot(
             ) {
                 content(padding)
             }
+        }
         }
     }
 

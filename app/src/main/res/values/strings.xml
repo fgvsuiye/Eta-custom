@@ -1935,4 +1935,8 @@
   <string name="scheduled_notification_gui_ready_title">Ready to run: %1$s</string>
   <string name="scheduled_action_run_now">Run now</string>
   <string name="scheduled_action_stop">Stop</string>
+    <string name="local_profile_chat">Pure chat</string>
+    <string name="local_profile_full">All tools</string>
+  <string name="local_profile_switched_chat">Has switched to chat mode: no tools are used in this round</string>
+  <string name="local_profile_switched_tools">Has switched to tool mode: equipment, skills, and MCP are all available</string>
 </resources>
