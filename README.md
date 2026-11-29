@@ -1,6 +1,6 @@
 # Eta-custom
 
-[Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的个人定制仓库：**自动跟随上游最新版，保留三项定制功能——提示词与工具边界、会话列表多选、GitHub 账号连接**。其余一切以原版为准。
+[Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的个人缝合定制仓库：以上游最新 main 为基座，缝合 [Oo0520/Eta-por](https://github.com/Oo0520/Eta-por) 的「提示词与工具边界」「GitHub 账号连接」，自研「会话列表多选批量删除」，**每日自动跟随上游更新**。其余一切以原版为准。
 
 上游 Eta 是 Android 系统级 AI Agent（Agent Runtime、GUI Agent、终端、系统 API、Xposed 入口等），完整介绍见[原版 README](https://github.com/Mangi-11/Eta/blob/main/README.md)。
 
@@ -82,6 +82,12 @@ cd Eta-custom
 ```
 
 需要 JDK 25 与 Android SDK（详见原版文档）。仓库内置自用签名 `signing/eta-custom.jks`，未设置签名环境变量时按上游规则降级。
+
+## 致谢
+
+- **[蛮吉 (Mangi-11)](https://github.com/Mangi-11/Eta)**：上游原版 Eta 的全部主体——Agent Runtime、GUI Agent、终端、系统 API、记忆、Skills、工具体系、语音能力等均为上游工作
+- **[Oo0520/Eta-por](https://github.com/Oo0520/Eta-por)**：本仓库「提示词与工具边界」（提示词工作台、工具白名单、纯聊天档、MCP 压缩、请求快照、完整性自检）与「GitHub 账号连接」（设备码授权、Keystore 加密、MCP 自动注册）两块功能源自该项目，经 cherry-pick / 逐字移植并适配上游最新结构
+- 「会话列表多选批量删除」为本仓库自研，上游与 por 均无此功能
 
 ## 许可
 
