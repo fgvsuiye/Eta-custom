@@ -1,5 +1,11 @@
 package io.github.mangi.eta.ui.components.custom
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopup
 import androidx.compose.runtime.remember
 import androidx.compose.animation.AnimatedVisibility
@@ -69,57 +75,40 @@ internal fun CustomMessageMenuDialog(
     onDismiss: () -> Unit,
     onUnavailable: (String) -> Unit,
 ) {
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val textStyle = TextStyle(
-        fontSize = 16.sp, lineHeight = 20.sp, letterSpacing = 0.sp,
-        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal,
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-    )
-    val textWidth = actions.maxOfOrNull { measurer.measure(it.title, textStyle).size.width } ?: 0
-    val width = with(density) { textWidth.toDp() + 56.dp }
-        .coerceAtMost((configuration.screenWidthDp.dp - 32.dp).coerceAtLeast(1.dp))
-    // 会话列表长按菜单同款：GlassPopup 从消息行 bounds 玻璃展开（miuix 形变动画）。
+    // 会话列表长按菜单完全同款：GlassPopup 从消息行 bounds 玻璃形变展开，
+    // 内容逐项 GlassPopupItem，玻璃表面与滚动均由 GlassPopup 承担。
+    // 闪现修复：show 从 false 起，组合后下一帧置 true，驱动入场形变动画。
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { show = true }
     val overlayBackdrop = io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop()
         ?: io.github.mangi.eta.ui.components.rememberGlassBackdrop()
     io.github.mangi.eta.ui.components.TopLayer {
         GlassPopup(
-            show = true,
+            show = show,
             onDismissRequest = onDismiss,
             anchorBounds = anchorBounds,
             backdrop = overlayBackdrop,
         ) {
-        androidx.compose.foundation.layout.Column(
-            modifier = androidx.compose.ui.Modifier
-                .width(width)
-                .heightIn(max = (configuration.screenHeightDp * 0.75f).dp)
-                .shadow(8.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFFF4F4F7))
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
-        ) {
             actions.forEach { action ->
-                val tint = Color(0xFF202020).copy(alpha = if (action.unavailable == null) 1f else 0.45f)
-                androidx.compose.foundation.layout.Row(
-                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
-                        .semantics { action.unavailable?.let { stateDescription = "不可用：$it" } }
-                        .clickable {
-                            val reason = action.unavailable
-                            if (reason != null) onUnavailable(reason)
-                            else { onDismiss(); action.invoke() }
+                GlassPopupItem(
+                    text = action.title,
+                    icon = action.icon,
+                    contentColor = if (action.unavailable == null) {
+                        androidx.compose.ui.graphics.Color.Unspecified
+                    } else {
+                        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    },
+                    onClick = {
+                        val reason = action.unavailable
+                        if (reason != null) {
+                            onUnavailable(reason)
+                        } else {
+                            onDismiss()
+                            action.invoke()
                         }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    Icon(action.icon, null, androidx.compose.ui.Modifier.size(16.dp), tint)
-                    Text(action.title, style = textStyle, color = tint)
-                }
+                    },
+                )
             }
-        }
         }
     }
 }

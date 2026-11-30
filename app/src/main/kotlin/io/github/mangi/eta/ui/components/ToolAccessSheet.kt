@@ -141,7 +141,7 @@ internal fun ToolAccessSheet(
 }
 
 @Composable
-private fun ToolToggleRow(item: ToolToggleItem, onToggle: (ToolToggleItem, Boolean) -> Unit) {
+internal fun ToolToggleRow(item: ToolToggleItem, onToggle: (ToolToggleItem, Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
