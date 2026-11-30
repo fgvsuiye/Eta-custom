@@ -133,14 +133,13 @@ internal fun ChatStatusRow(
             StatsDivider()
             ToolToggleList(state = state, onToggle = host::toggle)
     }
-    GlassStatsPopup(show = showMemorySheet, anchorBounds = memoryBounds, onDismiss = { showMemorySheet = false }) {
-            StatsSectionHeader(
-                title = stringResource(R.string.memory_sheet_title),
-                value = stringResource(R.string.memory_capsule, memoryUsage.usedPercent),
-            )
-            StatsDivider()
-            StatsDetailRow(label = "已用", value = stringResource(R.string.memory_capsule_used, formatBytes(memoryUsage.usedBytes), formatBytes(memoryUsage.totalBytes)))
-            StatsDetailRow(label = "可用", value = stringResource(R.string.memory_capsule_available, formatBytes(memoryUsage.availableBytes)))
+    GlassStatsPopup(
+        show = showMemorySheet,
+        anchorBounds = memoryBounds,
+        onDismiss = { showMemorySheet = false },
+        widthFraction = 0.94f,
+    ) {
+        MemoryUsageSheet(onDismiss = { showMemorySheet = false })
     }
 }
 
@@ -151,15 +150,21 @@ internal fun GlassStatsPopup(
     show: Boolean,
     anchorBounds: Rect,
     onDismiss: () -> Unit,
+    widthFraction: Float = 0.86f,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val overlayBackdrop = currentGlassOverlayBackdrop() ?: rememberGlassBackdrop()
+    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
     TopLayer {
         GlassPopup(
             show = show,
             onDismissRequest = onDismiss,
             anchorBounds = anchorBounds,
             backdrop = overlayBackdrop,
+            sizing = top.yukonga.miuix.kmp.glass.GlassPopupSizing(
+                minWidth = screenW * 0.5f,
+                maxWidth = screenW * widthFraction,
+            ),
         ) {
             Column(
                 modifier = Modifier
@@ -292,6 +297,9 @@ internal data class MemoryUsage(
     val usedBytes: Long,
     val availableBytes: Long,
     val totalBytes: Long,
+    /** 内存拓展（ZRAM\/Swap）。系统设置页把它算进"总计"，我们只作参考展示。 */
+    val swapTotalBytes: Long = 0L,
+    val swapUsedBytes: Long = 0L,
 )
 
 private const val MEMORY_REFRESH_MILLIS = 2_000L

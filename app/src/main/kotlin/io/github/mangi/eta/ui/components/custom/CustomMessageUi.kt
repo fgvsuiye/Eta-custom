@@ -83,6 +83,7 @@ internal fun CustomMessageMenuDialog(
     // show 由 Host 的 menuOpen 直接驱动（长按事件置 true），进入/退出形变均由
     // GlassPopup 内部 animateFloatAsState 播放；本层不再自建 state（自建会导致
     // 首组合帧即目标值，动画被跳过——即上一版闪现的根因）。
+    android.util.Log.d("CustomMessageMenu", "Dialog show=$show bounds=$anchorBounds actions=${actions.size}")
     val overlayBackdrop = currentGlassOverlayBackdrop() ?: rememberGlassBackdrop()
     TopLayer {
         GlassPopup(

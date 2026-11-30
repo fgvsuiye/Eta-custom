@@ -1446,4 +1446,18 @@
   <string name="tool_access_mcp_skill_chip">MCP/技能</string>
   <string name="memory_capsule_used">已用 %1$s / 總 %2$s</string>
   <string name="memory_capsule_available">可用 %1$s</string>
+  <string name="memory_sheet_rank_title">佔用排行</string>
+  <string name="memory_sheet_own_tasks_title">Eta 的後臺任務</string>
+  <string name="memory_sheet_own_tasks_count">%1$d 個</string>
+  <string name="memory_sheet_own_tasks_empty">沒有正在跑的後臺任務</string>
+  <string name="memory_sheet_kill">結束</string>
+  <string name="memory_sheet_kill_all">全部結束（%1$d 個）</string>
+  <string name="memory_sheet_release">釋放</string>
+  <string name="memory_sheet_confirm">確認</string>
+  <string name="memory_sheet_cancel">取消</string>
+  <string name="memory_sheet_release_hint">僅用戶應用可釋放</string>
+  <string name="memory_sheet_release_done">已釋放 %1$s</string>
+  <string name="memory_sheet_release_failed">釋放失敗：%1$s</string>
+  <string name="memory_sheet_swap_line">內存拓展：已用 %1$s / 共 %2$s</string>
+  <string name="memory_sheet_scope_note">這裏只算物理內存；系統「運行內存」把內存拓展並進總計，所以那邊的可用看着更多</string>
 </resources>

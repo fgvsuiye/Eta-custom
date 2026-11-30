@@ -82,6 +82,10 @@ internal fun CustomMessageActionsHost(
     } else text
     fun currentActionText(): String = if (selecting) selectionReader.value?.invoke().orEmpty() else text
     val openMenu = {
+        android.util.Log.d(
+            "CustomMessageMenu",
+            "openMenu: enabled=$enabled selecting=$selecting composer=${composer != null} messageId=$messageId",
+        )
         if (enabled) {
             menuSelectionText = if (selecting) selectionReader.value?.invoke() else null
             interaction = interaction.openMenu(enabled)

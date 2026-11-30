@@ -46,6 +46,9 @@ internal class AgentAppViewModel(application: Application) : AndroidViewModel(ap
     )
 
     init {
+        // 状态行 MCP/技能面板需要技能列表；此前仅 Skills 设置页会刷新，
+        // 冷启动后未打开过设置页时面板恒为 0/0。
+        skills.refreshSkills()
         viewModelScope.launch {
             runCatching {
                 io.github.mangi.eta.data.repository.McpServerRepository.serversFlow().collect { list ->
