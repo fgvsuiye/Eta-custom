@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
@@ -89,52 +91,47 @@ internal fun ToolAccessSheet(
                 Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(6.dp))
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().height(listHeight),
-                contentPadding = PaddingValues(bottom = 2.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(listHeight)
+                    .verticalScroll(rememberScrollState()),
             ) {
                 if (kind == null && mcpItems.isNotEmpty()) {
-                    item(key = "group-mcp") {
-                        Text(
-                            text = stringResource(R.string.tool_access_mcp_section),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-                        )
-                    }
-                    items(items = mcpItems, key = { "Mcp-${it.id}" }) { item ->
+                    Text(
+                        text = stringResource(R.string.tool_access_mcp_section),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                    )
+                    mcpItems.forEach { item ->
                         ToolToggleRow(item = item, onToggle = onToggle)
                     }
                 }
                 if (kind == null && skillItems.isNotEmpty()) {
-                    item(key = "group-skill") {
-                        Text(
-                            text = stringResource(R.string.tool_access_skill_section),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
-                        )
-                    }
-                    items(items = skillItems, key = { "Skill-${it.id}" }) { item ->
+                    Text(
+                        text = stringResource(R.string.tool_access_skill_section),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    )
+                    skillItems.forEach { item ->
                         ToolToggleRow(item = item, onToggle = onToggle)
                     }
                 }
                 if (kind != null && items.isNotEmpty()) {
-                    items(items = items, key = { "${kind.name}-${it.id}" }) { item ->
+                    items.forEach { item ->
                         ToolToggleRow(item = item, onToggle = onToggle)
                     }
                 }
                 if (items.isEmpty()) {
-                    item(key = "empty") {
-                        Text(
-                            text = stringResource(R.string.tool_access_empty),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(vertical = 24.dp),
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.tool_access_empty),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
                 }
-
             }
         }
     }

@@ -1,4 +1,6 @@
 package io.github.mangi.eta.ui.components
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.pm.ApplicationInfo
 import android.os.Process
 import android.widget.Toast
@@ -190,14 +192,16 @@ private fun MemorySheetCard(onDismiss: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         UsageSummary(usage = usage, cleaning = cleaning, onClean = ::quickClean)
         Spacer(Modifier.height(10.dp))
-        LazyColumn(
+        // GlassPopup 内容列会做 intrinsic 测量，LazyColumn（SubcomposeLayout）不支持 → 崩溃。
+        // 面板行数有限（排行 8 + 任务若干），Column+verticalScroll 等价且安全。
+        Column(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 8.dp),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 8.dp),
         ) {
             if (builds.isNotEmpty()) {
-                item(key = "build-title") {
                     SectionTitle(
                         stringResource(R.string.memory_sheet_build_title),
                         trailing = stringResource(
@@ -207,17 +211,15 @@ private fun MemorySheetCard(onDismiss: () -> Unit) {
                         ),
                     )
                 }
-                items(items = builds, key = { "b-${it.pid}" }) { proc ->
+                builds.forEach { proc ->
                     TaskRow(proc = proc, onKill = { terminate(listOf(proc.pid)) })
                 }
             }
-            item(key = "rank-title") {
-                SectionTitle(
-                    stringResource(R.string.memory_sheet_rank_title),
-                    trailing = stringResource(R.string.memory_sheet_release_hint),
-                )
-            }
-            items(items = apps, key = { "a-${it.packageName}" }) { row ->
+            SectionTitle(
+                stringResource(R.string.memory_sheet_rank_title),
+                trailing = stringResource(R.string.memory_sheet_release_hint),
+            )
+            apps.forEach { row ->
                 AppUsageRow(
                     row = row,
                     armed = armedPackage == row.packageName,
@@ -226,32 +228,27 @@ private fun MemorySheetCard(onDismiss: () -> Unit) {
                     onConfirm = { release(row.packageName, row.label) },
                 )
             }
-            item(key = "task-title") {
-                SectionTitle(
-                    stringResource(R.string.memory_sheet_own_tasks_title),
-                    trailing = if (children.isEmpty()) null else stringResource(
-                        R.string.memory_sheet_own_tasks_count,
-                        children.size,
-                    ),
+            SectionTitle(
+                stringResource(R.string.memory_sheet_own_tasks_title),
+                trailing = if (children.isEmpty()) null else stringResource(
+                    R.string.memory_sheet_own_tasks_count,
+                    children.size,
+                ),
+            )
+            if (children.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.memory_sheet_own_tasks_empty),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
-            if (children.isEmpty()) {
-                item(key = "task-empty") {
-                    Text(
-                        text = stringResource(R.string.memory_sheet_own_tasks_empty),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                }
-            }
-            items(items = children, key = { "c-${it.pid}" }) { proc ->
+            children.forEach { proc ->
                 TaskRow(
                     proc = proc,
                     onKill = { terminate(listOf(proc.pid)) },
                 )
             }
-        }
         if (builds.isNotEmpty()) {
             TextButton(
                 text = stringResource(R.string.memory_sheet_build_kill_all, builds.size),
