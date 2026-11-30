@@ -37,7 +37,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun ToolAccessSheet(
     show: Boolean,
     state: ToolAccessUiState,
-    kind: ToolToggleKind,
+    kind: ToolToggleKind?,
     onRefresh: () -> Unit,
     onToggle: (item: ToolToggleItem, enabled: Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -46,11 +46,18 @@ internal fun ToolAccessSheet(
     androidx.compose.runtime.LaunchedEffect(show, kind) {
         if (show) onRefresh()
     }
-    val items = state.itemsFor(kind)
+    // kind=null 为合并面板：一组展示 MCP 与技能两段（输入栏状态行入口）。
+    val mcpItems = if (kind == null || kind == ToolToggleKind.Mcp) state.mcpItems else emptyList()
+    val skillItems = if (kind == null || kind == ToolToggleKind.Skill) state.skillItems else emptyList()
+    val items = when (kind) {
+        null -> mcpItems + skillItems
+        else -> state.itemsFor(kind)
+    }
     val enabledCount = items.count { it.enabled }
     val title = when (kind) {
         ToolToggleKind.Mcp -> stringResource(R.string.tool_access_mcp_section)
         ToolToggleKind.Skill -> stringResource(R.string.tool_access_skill_section)
+        null -> stringResource(R.string.tool_access_title)
     }
     val listHeight = ToolAccessSheetLayoutPolicy.listHeightDp(items.size).dp
     EtaWindowDialog(
@@ -86,7 +93,33 @@ internal fun ToolAccessSheet(
                 modifier = Modifier.fillMaxWidth().height(listHeight),
                 contentPadding = PaddingValues(bottom = 2.dp),
             ) {
-                if (items.isNotEmpty()) {
+                if (kind == null && mcpItems.isNotEmpty()) {
+                    item(key = "group-mcp") {
+                        Text(
+                            text = stringResource(R.string.tool_access_mcp_section),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                        )
+                    }
+                    items(items = mcpItems, key = { "Mcp-${it.id}" }) { item ->
+                        ToolToggleRow(item = item, onToggle = onToggle)
+                    }
+                }
+                if (kind == null && skillItems.isNotEmpty()) {
+                    item(key = "group-skill") {
+                        Text(
+                            text = stringResource(R.string.tool_access_skill_section),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                        )
+                    }
+                    items(items = skillItems, key = { "Skill-${it.id}" }) { item ->
+                        ToolToggleRow(item = item, onToggle = onToggle)
+                    }
+                }
+                if (kind != null && items.isNotEmpty()) {
                     items(items = items, key = { "${kind.name}-${it.id}" }) { item ->
                         ToolToggleRow(item = item, onToggle = onToggle)
                     }

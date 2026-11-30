@@ -1,6 +1,5 @@
 package io.github.mangi.eta.ui.components
 
-import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,13 +24,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.ui.model.AgentContextUsageUi
+import io.github.mangi.eta.ui.model.ToolAccessUiState
 import io.github.mangi.eta.ui.model.ToolToggleItem
 import io.github.mangi.eta.ui.model.ToolToggleKind
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 输入栏状态行（Time-IU 移植，v4.0.0 适配）：
-// 左侧为只读实时数值（上下文用量 + 缓存命中），右侧为可点击的 MCP 与技能快捷入口。
+// 输入栏状态行（Time-IU 移植，按 por 版功能口径重组）：
+// 左侧只读：上下文用量/模型上下文 + 输出速度；右侧快捷入口：MCP/技能（合并）+ 内存用量。
+// 动画口径与会话统计一致：弹窗走玻璃展开。
 
 /** 输入栏上方状态行的宿主：输入栏直接读取，不穿参数链。 */
 internal val LocalToolAccess = compositionLocalOf<ToolAccessHost?> { null }
@@ -44,23 +48,39 @@ internal class ToolAccessHost(
     fun items(): List<ToolToggleItem> = mcpItems() + skillItems()
     fun mcp(): List<ToolToggleItem> = mcpItems()
     fun skills(): List<ToolToggleItem> = skillItems()
+    fun state(): ToolAccessUiState = ToolAccessUiState(items = items())
     fun toggle(item: ToolToggleItem, enabled: Boolean) = onToggle(item, enabled)
 }
 
 @Composable
 internal fun ChatStatusRow(
-    contextTokens: Int?,
-    contextWindow: Int?,
-    cacheHitRateLabel: String?,
+    contextUsage: AgentContextUsageUi,
     modifier: Modifier = Modifier,
 ) {
     val host = LocalToolAccess.current ?: return
-    var showMcpSheet by remember { mutableStateOf(false) }
-    var showSkillSheet by remember { mutableStateOf(false) }
+    var showToolsSheet by remember { mutableStateOf(false) }
     val mcpItems = host.mcp()
     val skillItems = host.skills()
     val mcpEnabled = mcpItems.count { it.enabled }
     val skillEnabled = skillItems.count { it.enabled }
+
+    // 输出速度：会话统计同一口径（decode tokens / decode ms）。
+    val stats = contextUsage.sessionStats
+    val outputSpeed = if (stats.decodeMs > 0L && stats.decodeTokens > 0) {
+        formatTokensPerSecond(
+            stats.decodeTokens.toDouble() / (stats.decodeMs.toDouble() / 1_000.0),
+        ) + " tok/s"
+    } else null
+
+    // 内存用量：app 进程 JVM 堆占用，2 秒一拍的只读诊断值。
+    var memoryUsed by remember { mutableStateOf(runtimeMemoryUsedMb()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2_000)
+            memoryUsed = runtimeMemoryUsedMb()
+        }
+    }
+
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -68,48 +88,34 @@ internal fun ChatStatusRow(
     ) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (contextTokens != null) {
-                    StatusChipText(
-                        text = "上下文 ${formatTokens(contextTokens)}" +
-                            (contextWindow?.takeIf { it > 0 }?.let { " / ${formatTokens(it)}" } ?: ""),
-                        modifier = Modifier,
-                    )
+                StatusChipText(
+                    text = "上下文 ${formatTokens(contextUsage.contextTokens)}" +
+                        (contextUsage.contextWindow?.takeIf { it > 0 }?.let { " / ${formatTokens(it)}" } ?: " / —"),
+                )
+                if (outputSpeed != null) {
+                    StatusChipText(text = outputSpeed)
                 }
-                StatusChipText(text = cacheHitRateLabel?.let { "缓存命中 $it" } ?: "缓存命中 —")
             }
         }
         Box(Modifier.wrapContentWidth(), contentAlignment = Alignment.CenterEnd) {
-            val mcpLabel = when {
-                mcpItems.isEmpty() -> stringResource(R.string.tool_access_mcp_chip_plain)
-                mcpEnabled == 0 -> stringResource(R.string.tool_access_mcp_chip_off)
-                else -> stringResource(R.string.tool_access_mcp_chip, mcpEnabled, mcpItems.size)
-            }
-            StatusChipText(mcpLabel, onClick = { showMcpSheet = true }, ellipsis = false)
-        }
-        Box(Modifier.wrapContentWidth(), contentAlignment = Alignment.CenterEnd) {
-            val skillLabel = if (skillItems.isEmpty()) {
+            val toolsLabel = if (mcpItems.isEmpty() && skillItems.isEmpty()) {
                 stringResource(R.string.tool_access_skill_chip_plain)
             } else {
-                stringResource(R.string.tool_access_skill_chip, skillEnabled)
+                "MCP/技能 $mcpEnabled/${mcpItems.size}·$skillEnabled/${skillItems.size}"
             }
-            StatusChipText(skillLabel, onClick = { showSkillSheet = true }, ellipsis = false)
+            StatusChipText(toolsLabel, onClick = { showToolsSheet = true }, ellipsis = false)
+        }
+        Box(Modifier.wrapContentWidth(), contentAlignment = Alignment.CenterEnd) {
+            StatusChipText("内存 ${memoryUsed}MB", ellipsis = false)
         }
     }
     ToolAccessSheet(
-        show = showMcpSheet,
-        state = io.github.mangi.eta.ui.model.ToolAccessUiState(items = host.items()),
-        kind = ToolToggleKind.Mcp,
+        show = showToolsSheet,
+        state = host.state(),
+        kind = null,
         onRefresh = {},
         onToggle = host::toggle,
-        onDismiss = { showMcpSheet = false },
-    )
-    ToolAccessSheet(
-        show = showSkillSheet,
-        state = io.github.mangi.eta.ui.model.ToolAccessUiState(items = host.items()),
-        kind = ToolToggleKind.Skill,
-        onRefresh = {},
-        onToggle = host::toggle,
-        onDismiss = { showSkillSheet = false },
+        onDismiss = { showToolsSheet = false },
     )
 }
 
@@ -136,7 +142,16 @@ private fun StatusChipText(
     )
 }
 
-private fun formatTokens(tokens: Int): String = when {
+private fun formatTokensPerSecond(tps: Double): String =
+    String.format(java.util.Locale.US, if (tps >= 100.0) "%.0f" else "%.1f", tps)
+
+private fun formatTokens(tokens: Int?): String = when {
+    tokens == null -> "—"
     tokens >= 1000 -> String.format(java.util.Locale.US, "%.1fk", tokens / 1000.0)
     else -> tokens.toString()
+}
+
+private fun runtimeMemoryUsedMb(): Long {
+    val runtime = Runtime.getRuntime()
+    return (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
 }

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.components.custom
 
+import top.yukonga.miuix.kmp.glass.GlassPopup
 import androidx.compose.runtime.remember
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -64,6 +65,7 @@ internal val LocalCustomMessageActionSlots = compositionLocalOf<(@Composable () 
 @Composable
 internal fun CustomMessageMenuDialog(
     actions: List<MessageMenuAction>,
+    anchorBounds: androidx.compose.ui.geometry.Rect,
     onDismiss: () -> Unit,
     onUnavailable: (String) -> Unit,
 ) {
@@ -78,56 +80,31 @@ internal fun CustomMessageMenuDialog(
     val textWidth = actions.maxOfOrNull { measurer.measure(it.title, textStyle).size.width } ?: 0
     val width = with(density) { textWidth.toDp() + 56.dp }
         .coerceAtMost((configuration.screenWidthDp.dp - 32.dp).coerceAtLeast(1.dp))
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnClickOutside = true, usePlatformDefaultWidth = false),
-    ) {
-        val view = LocalView.current
-        DisposableEffect(view) {
-            val window = (view.parent as? DialogWindowProvider)?.window
-            window?.setWindowAnimations(0)
-            window?.setDimAmount(0f)
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            // Best effort only: Android/ROM may disable cross-window blur. Never replace with dim.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    window?.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    window?.setBackgroundBlurRadius(24)
-                    window?.let {
-                        val attributes = it.attributes
-                        attributes.setBlurBehindRadius(24)
-                        it.attributes = attributes
-                    }
-                } catch (error: RuntimeException) {
-                    Log.w("CustomMessageMenu", "Background blur unsupported; dim remains disabled", error)
-                }
-            }
-            onDispose { }
-        }
-        // 原生窗口动画已被禁用（保玻璃模糊背景），入场动画由内容自行承担：
-        // 缩放 + 淡入的短弹簧，模拟 Miuix 弹层从触发点展开的节奏。
-        val appearState = remember { MutableTransitionState(false) }.apply { targetState = true }
-        AnimatedVisibility(
-            visibleState = appearState,
-            enter = fadeIn(animationSpec = tween(durationMillis = 120)) + scaleIn(
-                animationSpec = spring(dampingRatio = 0.75f, stiffness = 480f),
-                initialScale = 0.92f,
-            ),
+    // 会话列表长按菜单同款：GlassPopup 从消息行 bounds 玻璃展开（miuix 形变动画）。
+    val overlayBackdrop = io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop()
+        ?: io.github.mangi.eta.ui.components.rememberGlassBackdrop()
+    io.github.mangi.eta.ui.components.TopLayer {
+        GlassPopup(
+            show = true,
+            onDismissRequest = onDismiss,
+            anchorBounds = anchorBounds,
+            backdrop = overlayBackdrop,
         ) {
-        Column(
-            modifier = Modifier.width(width)
+        androidx.compose.foundation.layout.Column(
+            modifier = androidx.compose.ui.Modifier
+                .width(width)
                 .heightIn(max = (configuration.screenHeightDp * 0.75f).dp)
                 .shadow(8.dp, RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFFF4F4F7))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
         ) {
             actions.forEach { action ->
                 val tint = Color(0xFF202020).copy(alpha = if (action.unavailable == null) 1f else 0.45f)
-                Row(
-                    modifier = Modifier.fillMaxWidth()
+                androidx.compose.foundation.layout.Row(
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
                         .semantics { action.unavailable?.let { stateDescription = "不可用：$it" } }
                         .clickable {
                             val reason = action.unavailable
@@ -135,10 +112,10 @@ internal fun CustomMessageMenuDialog(
                             else { onDismiss(); action.invoke() }
                         }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
-                    Icon(action.icon, null, Modifier.size(16.dp), tint)
+                    Icon(action.icon, null, androidx.compose.ui.Modifier.size(16.dp), tint)
                     Text(action.title, style = textStyle, color = tint)
                 }
             }

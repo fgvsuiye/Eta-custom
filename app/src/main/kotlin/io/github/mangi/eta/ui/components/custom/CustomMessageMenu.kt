@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.components.custom
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -47,6 +49,8 @@ internal fun CustomMessageActionsHost(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    // 长按菜单的玻璃展开锚点：消息行在窗口里的实时边界。
+    var hostBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val composer = LocalCustomComposer.current
     val speech = key(composer, messageId) { rememberCustomSpeechController(messageId, enabled) }
     val persistence = LocalCustomMessagePersistence.current
@@ -187,10 +191,15 @@ internal fun CustomMessageActionsHost(
                 LocalCustomSelectionActions provides selectionActions,
                 LocalCustomMessageActionSlots provides toolbar,
             ) {
+                androidx.compose.foundation.layout.Box(
+            modifier = androidx.compose.ui.Modifier
+                .onGloballyPositioned { hostBounds = it.boundsInWindow() },
+        ) {
                 content(selecting, openMenu) { selected ->
                     if (selecting) selectedText = selected.takeIf(String::isNotBlank)
                 }
             }
+        }
         }
         CustomSpeechControls(speech, messageId)
     }
@@ -226,5 +235,10 @@ internal fun CustomMessageActionsHost(
             if (onRegenerate != null) Icons.Rounded.Refresh else Icons.Rounded.Edit,
             if (onRegenerate == null && onEdit == null) "当前消息不能编辑" else null) { (onRegenerate ?: onEdit)?.invoke() },
     )
-    CustomMessageMenuDialog(actions, onDismiss = { interaction = interaction.dismissMenu() }, onUnavailable = ::notice)
+    CustomMessageMenuDialog(
+        actions,
+        anchorBounds = hostBounds,
+        onDismiss = { interaction = interaction.dismissMenu() },
+        onUnavailable = ::notice,
+    )
 }

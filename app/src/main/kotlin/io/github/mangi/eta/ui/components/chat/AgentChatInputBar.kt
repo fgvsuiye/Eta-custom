@@ -394,16 +394,7 @@ internal fun AgentChatInputBar(
             ) {
                 // 输入栏状态行（Time-IU 移植）：左侧只读数值，右侧 MCP/技能快捷入口。
                 io.github.mangi.eta.ui.components.ChatStatusRow(
-                    contextTokens = contextUsage.contextTokens,
-                    contextWindow = contextUsage.contextWindow,
-                    cacheHitRateLabel = remember(contextUsage.sessionStats) {
-                        val prompt = contextUsage.sessionStats.promptTokens
-                        val uncached = contextUsage.sessionStats.uncachedInputTokens
-                        if (prompt > 0) {
-                            val rate = (prompt - uncached) * 100.0 / prompt
-                            if (rate * 10 == (rate * 10).toLong().toDouble()) "${rate.toLong()}%" else String.format(java.util.Locale.US, "%.1f%%", rate)
-                        } else null
-                    },
+                    contextUsage = contextUsage,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                 )
                 Box(
