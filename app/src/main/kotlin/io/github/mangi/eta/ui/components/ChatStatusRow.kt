@@ -1,6 +1,8 @@
 package io.github.mangi.eta.ui.components
 
 import top.yukonga.miuix.kmp.glass.GlassPopup
+import android.app.ActivityManager
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,9 +44,9 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 输入栏状态行（por 口径）：
-// 左侧只读数值「用量/窗口」；右侧「MCP/技能」与「内存」两个入口，
-// 弹窗均为统计弹窗同款玻璃风格（GlassPopup + 分节标题 + 明细行）。
+// 输入栏状态行（por 口径终版）：
+// 左侧只读数值「用量/窗口」；右侧「MCP/技能」与「内存」两个入口。
+// 弹窗均为 GlassPopup（chip bounds 玻璃形变展开），show 由点击事件直接驱动。
 
 internal val LocalToolAccess = compositionLocalOf<ToolAccessHost?> { null }
 
@@ -65,20 +68,18 @@ internal fun ChatStatusRow(
     modifier: Modifier = Modifier,
 ) {
     val host = LocalToolAccess.current ?: return
+    val context = LocalContext.current
     var showToolsSheet by remember { mutableStateOf(false) }
     var showMemorySheet by remember { mutableStateOf(false) }
     var toolsBounds by remember { mutableStateOf(Rect.Zero) }
     var memoryBounds by remember { mutableStateOf(Rect.Zero) }
-    val mcpItems = host.mcp()
-    val skillItems = host.skills()
-    val mcpEnabled = mcpItems.count { it.enabled }
-    val skillEnabled = skillItems.count { it.enabled }
 
-    var memoryUsed by remember { mutableStateOf(runtimeMemoryUsedMb()) }
-    LaunchedEffect(Unit) {
+    // por 口径：物理内存百分比（ActivityManager），2 秒一拍。
+    var memoryUsage by remember { mutableStateOf(readMemoryUsage(context)) }
+    LaunchedEffect(context) {
         while (true) {
-            delay(2_000)
-            memoryUsed = runtimeMemoryUsedMb()
+            memoryUsage = readMemoryUsage(context)
+            delay(MEMORY_REFRESH_MILLIS)
         }
     }
 
@@ -99,12 +100,9 @@ internal fun ChatStatusRow(
                 .onGloballyPositioned { toolsBounds = it.boundsInWindow() },
             contentAlignment = Alignment.CenterEnd,
         ) {
+            // por 口径：MCP 与技能点击出现的内容一样，合并为一个入口，不显示具体数字。
             StatusChipText(
-                text = if (mcpItems.isEmpty() && skillItems.isEmpty()) {
-                    stringResource(R.string.tool_access_skill_chip_plain)
-                } else {
-                    "MCP/技能 $mcpEnabled/${mcpItems.size}·$skillEnabled/${skillItems.size}"
-                },
+                text = stringResource(R.string.tool_access_mcp_skill_chip),
                 onClick = { showToolsSheet = true },
                 ellipsis = false,
             )
@@ -115,86 +113,52 @@ internal fun ChatStatusRow(
                 .onGloballyPositioned { memoryBounds = it.boundsInWindow() },
             contentAlignment = Alignment.CenterEnd,
         ) {
-            StatusChipText(text = "内存 ${memoryUsed}MB", onClick = { showMemorySheet = true }, ellipsis = false)
+            StatusChipText(
+                text = stringResource(R.string.memory_capsule, memoryUsage.usedPercent),
+                onClick = { showMemorySheet = true },
+                ellipsis = false,
+            )
         }
     }
     if (showToolsSheet) {
         GlassStatsPopup(anchorBounds = toolsBounds, onDismiss = { showToolsSheet = false }) {
+            val state = host.state()
             StatsSectionHeader(
                 title = stringResource(R.string.tool_access_title),
-                value = "MCP $mcpEnabled/${mcpItems.size} · 技能 $skillEnabled/${skillItems.size}",
+                value = stringResource(
+                    R.string.tool_access_summary,
+                    state.mcpEnabled, state.mcpItems.size,
+                    state.skillEnabled, state.skillItems.size,
+                ),
             )
             StatsDivider()
-            ToolToggleList(state = host.state(), onToggle = host::toggle)
+            ToolToggleList(state = state, onToggle = host::toggle)
         }
     }
     if (showMemorySheet) {
         GlassStatsPopup(anchorBounds = memoryBounds, onDismiss = { showMemorySheet = false }) {
-            StatsSectionHeader(title = "内存用量", value = "${memoryUsed}MB")
-            StatsDivider()
-            val runtime = Runtime.getRuntime()
-            StatsDetailRow(label = "已用堆", value = "${memoryUsed}MB")
-            StatsDetailRow(label = "当前堆", value = "${runtime.totalMemory() / (1024 * 1024)}MB")
-            StatsDetailRow(label = "堆上限", value = "${runtime.maxMemory() / (1024 * 1024)}MB")
-        }
-    }
-}
-
-/** 面板内的开关列表：MCP 组与技能组同窗显示，各自独立开关。 */
-@Composable
-private fun ToolToggleList(
-    state: ToolAccessUiState,
-    onToggle: (ToolToggleItem, Boolean) -> Unit,
-) {
-    Column {
-        if (state.mcpItems.isNotEmpty()) {
-            StatsGroupLabel(text = stringResource(R.string.tool_access_mcp_section))
-            state.mcpItems.forEach { ToolToggleRow(item = it, onToggle = onToggle) }
-        }
-        if (state.skillItems.isNotEmpty()) {
-            StatsGroupLabel(text = stringResource(R.string.tool_access_skill_section))
-            state.skillItems.forEach { ToolToggleRow(item = it, onToggle = onToggle) }
-        }
-        if (state.items.isEmpty()) {
-            Text(
-                text = stringResource(R.string.tool_access_empty),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(vertical = 16.dp),
+            StatsSectionHeader(
+                title = stringResource(R.string.memory_sheet_title),
+                value = stringResource(R.string.memory_capsule, memoryUsage.usedPercent),
             )
+            StatsDivider()
+            StatsDetailRow(label = "已用", value = stringResource(R.string.memory_capsule_used, formatBytes(memoryUsage.usedBytes), formatBytes(memoryUsage.totalBytes)))
+            StatsDetailRow(label = "可用", value = stringResource(R.string.memory_capsule_available, formatBytes(memoryUsage.availableBytes)))
         }
-        Text(
-            text = stringResource(R.string.tool_access_effect_note),
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }
 
-@Composable
-private fun StatsGroupLabel(text: String) {
-    Text(
-        text = text,
-        style = MiuixTheme.textStyles.footnote2,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-    )
-}
-
-/** 统计弹窗同款：从 chip bounds 玻璃展开的小面板。 */
+/** 统计弹窗同款：从 chip bounds 玻璃形变展开的小面板（show 由调用方事件驱动）。 */
 @Composable
 internal fun GlassStatsPopup(
     anchorBounds: Rect,
     onDismiss: () -> Unit,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    var show by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { show = true }
     val overlayBackdrop = currentGlassOverlayBackdrop() ?: rememberGlassBackdrop()
     TopLayer {
         GlassPopup(
-            show = show,
+            show = true,
             onDismissRequest = onDismiss,
             anchorBounds = anchorBounds,
             backdrop = overlayBackdrop,
@@ -209,7 +173,6 @@ internal fun GlassStatsPopup(
     }
 }
 
-/** 统计弹窗同款节标题：图标省略、标题加粗 + 右侧数值。 */
 @Composable
 internal fun StatsSectionHeader(title: String, value: String?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -259,6 +222,48 @@ internal fun StatsDetailRow(label: String, value: String) {
     }
 }
 
+/** MCP 与技能共用一个合并面板：两组同窗显示，各自独立开关。 */
+@Composable
+private fun ToolToggleList(
+    state: ToolAccessUiState,
+    onToggle: (ToolToggleItem, Boolean) -> Unit,
+) {
+    Column {
+        if (state.mcpItems.isNotEmpty()) {
+            StatsGroupLabel(text = stringResource(R.string.tool_access_mcp_section))
+            state.mcpItems.forEach { ToolToggleRow(item = it, onToggle = onToggle) }
+        }
+        if (state.skillItems.isNotEmpty()) {
+            StatsGroupLabel(text = stringResource(R.string.tool_access_skill_section))
+            state.skillItems.forEach { ToolToggleRow(item = it, onToggle = onToggle) }
+        }
+        if (state.items.isEmpty()) {
+            Text(
+                text = stringResource(R.string.tool_access_empty),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(vertical = 16.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.tool_access_effect_note),
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun StatsGroupLabel(text: String) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.footnote2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+    )
+}
+
 @Composable
 private fun StatusChipText(
     text: String,
@@ -282,14 +287,40 @@ private fun StatusChipText(
     )
 }
 
+// ---------- por 版内存口径（ActivityManager.MemoryInfo，只读，无需 Root） ----------
+
+internal data class MemoryUsage(
+    val usedPercent: Int,
+    val usedBytes: Long,
+    val availableBytes: Long,
+    val totalBytes: Long,
+)
+
+private const val MEMORY_REFRESH_MILLIS = 2_000L
+
+internal fun readMemoryUsage(context: Context): MemoryUsage {
+    val info = ActivityManager.MemoryInfo()
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    am?.getMemoryInfo(info)
+    val total = if (info.totalMem > 0) info.totalMem else 1L
+    val used = (total - info.availMem).coerceAtLeast(0L)
+    return MemoryUsage(
+        usedPercent = ((used * 100.0) / total).let { if (it >= 99.5) 100 else it.toInt() },
+        usedBytes = used,
+        availableBytes = info.availMem,
+        totalBytes = total,
+    )
+}
+
 private fun formatTokens(tokens: Int?): String = when {
     tokens == null -> "—"
-    tokens >= 1_000_000 -> String.format(java.util.Locale.US, "%.1fM", tokens / 1_000_000.0)
+    tokens >= 1_000_000 -> String.format(java.util.Locale.US, "%.0fM", tokens / 1_000_000.0)
     tokens >= 1000 -> String.format(java.util.Locale.US, "%dK", tokens / 1000)
     else -> tokens.toString()
 }
 
-private fun runtimeMemoryUsedMb(): Long {
-    val runtime = Runtime.getRuntime()
-    return (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1_000_000_000L -> String.format(java.util.Locale.US, "%.1fGB", bytes / 1_000_000_000.0)
+    bytes >= 1_000_000L -> String.format(java.util.Locale.US, "%.0fMB", bytes / 1_000_000.0)
+    else -> String.format(java.util.Locale.US, "%dKB", bytes / 1024)
 }

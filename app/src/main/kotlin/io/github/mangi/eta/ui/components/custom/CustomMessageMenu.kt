@@ -205,7 +205,10 @@ internal fun CustomMessageActionsHost(
     }
     // Stable host-level render, never conditional on the menu/selection state.
     MessageSaveDialogs(saveController)
-    if (!expanded || !enabled) return
+    // 菜单只组合一次后常驻：show 跟随 menuOpen，退出形变由 GlassPopup 的 progress 动画播完。
+    var menuEverOpened by remember(composer, messageId) { mutableStateOf(false) }
+    if (expanded) menuEverOpened = true
+    if (!menuEverOpened || !enabled) return
     val emptyReason = if (actionText.isBlank()) "没有可操作的文字" else null
     val saveReason = when {
         emptyReason != null -> emptyReason
@@ -238,6 +241,7 @@ internal fun CustomMessageActionsHost(
     CustomMessageMenuDialog(
         actions,
         anchorBounds = hostBounds,
+        show = expanded,
         onDismiss = { interaction = interaction.dismissMenu() },
         onUnavailable = ::notice,
     )

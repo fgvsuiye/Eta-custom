@@ -1939,4 +1939,13 @@
     <string name="local_profile_full">All tools</string>
   <string name="local_profile_switched_chat">Has switched to chat mode: no tools are used in this round</string>
   <string name="local_profile_switched_tools">Has switched to tool mode: equipment, skills, and MCP are all available</string>
+  <string name="memory_capsule">Memory %1$d%%</string>
+  <string name="memory_capsule_compact">%1$d%%</string>
+  <string name="memory_capsule_description">Physical memory is used %1$d%%, click to see used and available</string>
+  <string name="memory_sheet_title">Memory</string>
+  <string name="memory_sheet_used">Used %1$s / total %2$s</string>
+  <string name="memory_sheet_available">Available %1$s</string>
+  <string name="tool_access_mcp_skill_chip">MCP/Skills</string>
+  <string name="memory_capsule_used">Used %1$s / Total %2$s</string>
+  <string name="memory_capsule_available">Available %1$s</string>
 </resources>

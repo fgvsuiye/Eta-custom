@@ -1,5 +1,8 @@
 package io.github.mangi.eta.ui.components.custom
 
+import io.github.mangi.eta.ui.components.TopLayer
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.ui.components.rememberGlassBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,17 +75,16 @@ internal val LocalCustomMessageActionSlots = compositionLocalOf<(@Composable () 
 internal fun CustomMessageMenuDialog(
     actions: List<MessageMenuAction>,
     anchorBounds: androidx.compose.ui.geometry.Rect,
+    show: Boolean,
     onDismiss: () -> Unit,
     onUnavailable: (String) -> Unit,
 ) {
-    // 会话列表长按菜单完全同款：GlassPopup 从消息行 bounds 玻璃形变展开，
-    // 内容逐项 GlassPopupItem，玻璃表面与滚动均由 GlassPopup 承担。
-    // 闪现修复：show 从 false 起，组合后下一帧置 true，驱动入场形变动画。
-    var show by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { show = true }
-    val overlayBackdrop = io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop()
-        ?: io.github.mangi.eta.ui.components.rememberGlassBackdrop()
-    io.github.mangi.eta.ui.components.TopLayer {
+    // 会话列表长按菜单完全同款：GlassPopup 从消息行 bounds 玻璃形变展开。
+    // show 由 Host 的 menuOpen 直接驱动（长按事件置 true），进入/退出形变均由
+    // GlassPopup 内部 animateFloatAsState 播放；本层不再自建 state（自建会导致
+    // 首组合帧即目标值，动画被跳过——即上一版闪现的根因）。
+    val overlayBackdrop = currentGlassOverlayBackdrop() ?: rememberGlassBackdrop()
+    TopLayer {
         GlassPopup(
             show = show,
             onDismissRequest = onDismiss,
