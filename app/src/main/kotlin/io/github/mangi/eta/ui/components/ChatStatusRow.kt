@@ -120,8 +120,7 @@ internal fun ChatStatusRow(
             )
         }
     }
-    if (showToolsSheet) {
-        GlassStatsPopup(anchorBounds = toolsBounds, onDismiss = { showToolsSheet = false }) {
+    GlassStatsPopup(show = showToolsSheet, anchorBounds = toolsBounds, onDismiss = { showToolsSheet = false }) {
             val state = host.state()
             StatsSectionHeader(
                 title = stringResource(R.string.tool_access_title),
@@ -133,10 +132,8 @@ internal fun ChatStatusRow(
             )
             StatsDivider()
             ToolToggleList(state = state, onToggle = host::toggle)
-        }
     }
-    if (showMemorySheet) {
-        GlassStatsPopup(anchorBounds = memoryBounds, onDismiss = { showMemorySheet = false }) {
+    GlassStatsPopup(show = showMemorySheet, anchorBounds = memoryBounds, onDismiss = { showMemorySheet = false }) {
             StatsSectionHeader(
                 title = stringResource(R.string.memory_sheet_title),
                 value = stringResource(R.string.memory_capsule, memoryUsage.usedPercent),
@@ -144,13 +141,14 @@ internal fun ChatStatusRow(
             StatsDivider()
             StatsDetailRow(label = "已用", value = stringResource(R.string.memory_capsule_used, formatBytes(memoryUsage.usedBytes), formatBytes(memoryUsage.totalBytes)))
             StatsDetailRow(label = "可用", value = stringResource(R.string.memory_capsule_available, formatBytes(memoryUsage.availableBytes)))
-        }
     }
 }
 
-/** 统计弹窗同款：从 chip bounds 玻璃形变展开的小面板（show 由调用方事件驱动）。 */
+/** 统计弹窗同款：从 chip bounds 玻璃形变展开的小面板。
+ * 常驻组合（show=false 帧已渲染），show 由点击事件翻转才有形变动画。 */
 @Composable
 internal fun GlassStatsPopup(
+    show: Boolean,
     anchorBounds: Rect,
     onDismiss: () -> Unit,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
@@ -158,7 +156,7 @@ internal fun GlassStatsPopup(
     val overlayBackdrop = currentGlassOverlayBackdrop() ?: rememberGlassBackdrop()
     TopLayer {
         GlassPopup(
-            show = true,
+            show = show,
             onDismissRequest = onDismiss,
             anchorBounds = anchorBounds,
             backdrop = overlayBackdrop,

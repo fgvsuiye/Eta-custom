@@ -1,5 +1,10 @@
 package io.github.mangi.eta.ui.components.custom
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import android.content.Intent
@@ -51,6 +56,9 @@ internal fun CustomMessageActionsHost(
     val clipboard = LocalClipboardManager.current
     // 长按菜单的玻璃展开锚点：消息行在窗口里的实时边界。
     var hostBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    // 最近一次按下位置（相对 Host Box 的本地坐标）：菜单跟随手指展开。
+    // passive 观察（Initial pass，不消费事件），与子元素的 combinedClickable 并存。
+    var pressOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val composer = LocalCustomComposer.current
     val speech = key(composer, messageId) { rememberCustomSpeechController(messageId, enabled) }
     val persistence = LocalCustomMessagePersistence.current
@@ -193,7 +201,17 @@ internal fun CustomMessageActionsHost(
             ) {
                 androidx.compose.foundation.layout.Box(
             modifier = androidx.compose.ui.Modifier
-                .onGloballyPositioned { hostBounds = it.boundsInWindow() },
+                .onGloballyPositioned { hostBounds = it.boundsInWindow() }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        pressOffset = down.position
+                        waitForUpOrCancellation()
+                    }
+                },
         ) {
                 content(selecting, openMenu) { selected ->
                     if (selecting) selectedText = selected.takeIf(String::isNotBlank)
@@ -205,10 +223,7 @@ internal fun CustomMessageActionsHost(
     }
     // Stable host-level render, never conditional on the menu/selection state.
     MessageSaveDialogs(saveController)
-    // 菜单只组合一次后常驻：show 跟随 menuOpen，退出形变由 GlassPopup 的 progress 动画播完。
-    var menuEverOpened by remember(composer, messageId) { mutableStateOf(false) }
-    if (expanded) menuEverOpened = true
-    if (!menuEverOpened || !enabled) return
+    if (!enabled) return
     val emptyReason = if (actionText.isBlank()) "没有可操作的文字" else null
     val saveReason = when {
         emptyReason != null -> emptyReason
@@ -238,9 +253,18 @@ internal fun CustomMessageActionsHost(
             if (onRegenerate != null) Icons.Rounded.Refresh else Icons.Rounded.Edit,
             if (onRegenerate == null && onEdit == null) "当前消息不能编辑" else null) { (onRegenerate ?: onEdit)?.invoke() },
     )
+    // 锚点取长按手指位置（窗口坐标）附近的小矩形；无记录时退回整行边界。
+    val pressRect = if (pressOffset != androidx.compose.ui.geometry.Offset.Zero) {
+        androidx.compose.ui.geometry.Rect(
+            left = hostBounds.left + pressOffset.x - 1f,
+            top = hostBounds.top + pressOffset.y - 1f,
+            right = hostBounds.left + pressOffset.x + 1f,
+            bottom = hostBounds.top + pressOffset.y + 1f,
+        )
+    } else hostBounds
     CustomMessageMenuDialog(
         actions,
-        anchorBounds = hostBounds,
+        anchorBounds = pressRect,
         show = expanded,
         onDismiss = { interaction = interaction.dismissMenu() },
         onUnavailable = ::notice,
